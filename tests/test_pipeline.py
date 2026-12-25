@@ -64,6 +64,14 @@ class PipelineTests(unittest.TestCase):
         termination = next(field for field in result.fields if field.path == "termination_clause")
         self.assertEqual(termination.status, "low_confidence")
 
+    def test_request_can_override_confidence_threshold(self) -> None:
+        result = self.service.extract(
+            self.contract,
+            confidence_threshold=0.70,
+        )
+        self.assertEqual(result.confidence_threshold, 0.70)
+        self.assertEqual(result.repair_attempts, 0)
+
     def test_max_attempt_bound_prevents_infinite_loop(self) -> None:
         pipeline = ExtractionPipeline(BrokenExtractor(), max_repair_attempts=2)
         state = pipeline.invoke("任意合同文本", requested_type="contract")

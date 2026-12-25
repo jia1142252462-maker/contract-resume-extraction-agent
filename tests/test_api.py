@@ -59,6 +59,39 @@ class ApiTests(unittest.TestCase):
         response = self.client.post("/api/extract", json={"text": ""})
         self.assertEqual(response.status_code, 422)
 
+    def test_review_endpoint_revalidates_manual_changes(self) -> None:
+        extracted = self.client.post(
+            "/api/extract",
+            json={"text": self.contract, "document_type": "contract"},
+        ).json()
+        data = extracted["data"]
+        data["amount"] = 300000
+        response = self.client.post(
+            "/api/review",
+            json={
+                "document_type": "contract",
+                "data": data,
+                "confidence": {"amount": 1.0},
+                "evidence": {"amount": "人工复核修改"},
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["format_valid"])
+        self.assertTrue(response.json()["business_valid"])
+        self.assertEqual(response.json()["data"]["amount"], 300000)
+
+        data["amount"] = -1
+        invalid = self.client.post(
+            "/api/review",
+            json={"document_type": "contract", "data": data},
+        )
+        self.assertEqual(invalid.status_code, 200)
+        self.assertFalse(invalid.json()["business_valid"])
+        self.assertIn(
+            "business.invalid_amount",
+            {issue["code"] for issue in invalid.json()["issues"]},
+        )
+
     def test_unsupported_upload_is_rejected(self) -> None:
         response = self.client.post(
             "/api/extract/file",

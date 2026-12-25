@@ -9,6 +9,7 @@ class ExtractionRequest(BaseModel):
     text: str = Field(min_length=1, max_length=100000)
     document_type: Literal["auto", "contract", "resume"] = "auto"
     max_repairs: int | None = Field(default=None, ge=0, le=5)
+    confidence_threshold: float | None = Field(default=None, ge=0.5, le=0.99)
 
 
 class ValidationIssue(BaseModel):
@@ -87,4 +88,18 @@ class UploadExtractResponse(BaseModel):
     filename: str
     characters: int
     result: ExtractionResponse
+
+
+class ReviewRequest(BaseModel):
+    document_type: Literal["contract", "resume"]
+    data: dict[str, Any]
+    confidence: dict[str, float] = Field(default_factory=dict)
+    evidence: dict[str, str] = Field(default_factory=dict)
+
+
+class ReviewResponse(BaseModel):
+    format_valid: bool
+    business_valid: bool
+    issues: list[ValidationIssue]
+    data: dict[str, Any]
 

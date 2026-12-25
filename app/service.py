@@ -13,11 +13,13 @@ from app.extractors import create_extractor
 from app.models import (
     ExtractionResponse,
     HealthResponse,
+    ReviewResponse,
     SampleResponse,
     StatsResponse,
 )
 from app.pipeline import ExtractionPipeline
 from app.schemas import DOCUMENT_LABELS
+from app.validators import validate_output
 
 
 def parse_document_bytes(filename: str, payload: bytes) -> str:
@@ -83,6 +85,7 @@ class ExtractionService:
         *,
         document_type: str = "auto",
         max_repairs: int | None = None,
+        confidence_threshold: float | None = None,
     ) -> ExtractionResponse:
         clean_text = text.strip()
         if not clean_text:
@@ -96,6 +99,7 @@ class ExtractionService:
             clean_text,
             requested_type=document_type,
             max_repairs=max_repairs,
+            confidence_threshold=confidence_threshold,
         )
         latency_ms = round((time.perf_counter() - started) * 1000, 2)
         try:
@@ -123,12 +127,37 @@ class ExtractionService:
             repair_attempts=int(state.get("repair_attempts", 0)),
             max_repairs=int(state.get("max_repairs", self.settings.max_repair_attempts)),
             overall_confidence=float(state.get("overall_confidence", 0.0)),
-            confidence_threshold=self.settings.confidence_threshold,
+            confidence_threshold=(
+                self.settings.confidence_threshold
+                if confidence_threshold is None
+                else confidence_threshold
+            ),
             stages=state.get("stages", []),
             latency_ms=latency_ms,
             mode=self.settings.mode,
             decoder=state.get("decoder", self.extractor.decoder_name),
             raw_json=raw_json,
+        )
+
+    def review(
+        self,
+        *,
+        document_type: str,
+        data: dict,
+        confidence: dict[str, float],
+        evidence: dict[str, str],
+    ) -> ReviewResponse:
+        envelope = {
+            "data": data,
+            "confidence": confidence,
+            "evidence": evidence,
+        }
+        outcome = validate_output(document_type, json.dumps(envelope, ensure_ascii=False))
+        return ReviewResponse(
+            format_valid=outcome.format_valid,
+            business_valid=outcome.business_valid,
+            issues=outcome.issues,
+            data=outcome.data,
         )
 
     def samples(self) -> list[SampleResponse]:

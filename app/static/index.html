@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="文析 Schema 约束信息抽取 Agent：用 LangGraph、格式约束与自修复，将合同和简历变成可信结构化数据。"
+      content="文析文档信息抽取工具：把合同和简历整理成可核对、可下载的结构化数据。"
     />
-    <title>文析 · Schema 约束信息抽取 Agent</title>
+    <title>文析 · 合同与简历信息抽取</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
@@ -23,7 +23,7 @@
           </div>
           <div>
             <strong>文析</strong>
-            <span>SCHEMA EXTRACTION AGENT</span>
+            <span>合同与简历信息抽取</span>
           </div>
         </div>
 
@@ -49,18 +49,18 @@
 
         <section class="engine-card">
           <div class="engine-head">
-            <span>运行引擎</span>
+            <span>当前处理方式</span>
             <i title="服务正常"></i>
           </div>
           <strong id="engine-name">正在连接</strong>
-          <p id="engine-detail">读取约束解码器配置…</p>
+          <p id="engine-detail">读取当前处理方式…</p>
           <div class="engine-rule"></div>
           <div class="engine-meta">
             <span>置信阈值</span>
             <b id="threshold-value">—</b>
           </div>
           <div class="engine-meta">
-            <span>最大重试</span>
+            <span>最多重试</span>
             <b id="retry-value">—</b>
           </div>
         </section>
@@ -80,10 +80,20 @@
           </div>
         </section>
 
+        <section class="recent-section">
+          <div class="recent-head">
+            <span>最近处理</span>
+            <button id="clear-history-btn" type="button">清空</button>
+          </div>
+          <div class="recent-list" id="recent-list">
+            <p class="recent-empty">处理结果会保存在当前浏览器中</p>
+          </div>
+        </section>
+
         <div class="principles">
-          <p><i>01</i><span><b>格式合法</b>由 Schema 约束解码保证</span></p>
-          <p><i>02</i><span><b>业务正确</b>由规则校验与自修复兜底</span></p>
-          <p><i>03</i><span><b>结果可信</b>每个字段保留证据与置信度</span></p>
+          <p><i>1</i><span><b>格式正确</b>字段名称和类型符合约定</span></p>
+          <p><i>2</i><span><b>内容可核</b>金额、日期和必填项单独检查</span></p>
+          <p><i>3</i><span><b>留有依据</b>每个字段都能回看原文片段</span></p>
         </div>
 
         <div class="sidebar-footer">
@@ -115,14 +125,14 @@
           <div class="workspace-scroll">
             <div class="workspace-intro">
               <div>
-                <div class="eyebrow"><i></i> CONSTRAINED · VALIDATED · REPAIRABLE</div>
-                <h1>从非结构化文本，到<span>可信字段</span></h1>
-                <p>理解文档意图，按业务 Schema 抽取字段；格式约束与语义校验分层处理，低置信字段自动定向重抽。</p>
+                <div class="eyebrow"><i></i> 合同与简历信息抽取</div>
+                <h1>把文档内容，整理成<span>清晰的字段</span></h1>
+                <p>粘贴合同或简历，按设定的数据结构提取内容。低置信字段会再次核对，问题较多时交给人工复核。</p>
               </div>
               <div class="intro-badge">
                 <span>LangGraph</span>
-                <strong>四段状态机</strong>
-                <small>带最大重试边界</small>
+                <strong>自动处理</strong>
+                <small>最多重试 2 次</small>
               </div>
             </div>
 
@@ -137,7 +147,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M8 8l4-4 4 4M5 14v5h14v-5" /></svg>
                     上传文件
                   </button>
-                  <input id="file-input" type="file" accept=".txt,.md,.markdown,.pdf,.docx" hidden />
+                  <input id="file-input" type="file" accept=".txt,.md,.markdown,.pdf,.docx" multiple hidden />
                 </div>
 
                 <div class="type-row">
@@ -185,9 +195,17 @@
                       <option value="3">最多 3 次</option>
                     </select>
                   </label>
+                  <label>
+                    <span>置信阈值</span>
+                    <select id="confidence-threshold">
+                      <option value="0.70">宽松 · 70%</option>
+                      <option value="0.82" selected>标准 · 82%</option>
+                      <option value="0.90">严格 · 90%</option>
+                    </select>
+                  </label>
                   <div class="char-count"><span id="char-count">0</span> / 30,000 字符</div>
                   <button class="run-btn" id="run-btn" type="button">
-                    <span>开始结构化抽取</span>
+                    <span>开始抽取</span>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 14-7-4 14-3-5-7-2Z" /></svg>
                   </button>
                 </div>
@@ -200,6 +218,10 @@
                     <div><h2>结构化结果</h2><p>字段、证据与校验状态同步输出</p></div>
                   </div>
                   <div class="result-tools" id="result-tools" hidden>
+                    <button id="review-btn" type="button">
+                      <svg viewBox="0 0 24 24"><path d="M4 20h4l11-11-4-4L4 16v4ZM13 7l4 4" /></svg>
+                      人工复核
+                    </button>
                     <button id="copy-json-btn" type="button">
                       <svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
                       复制 JSON
@@ -210,6 +232,8 @@
                     </button>
                   </div>
                 </div>
+
+                <div class="batch-tray" id="batch-tray" hidden></div>
 
                 <div class="result-empty" id="result-empty">
                   <div class="empty-visual">
@@ -250,7 +274,7 @@
                       <svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-8" /></svg>
                     </div>
                     <div>
-                      <span class="result-kicker" id="result-kicker">EXTRACTION COMPLETE</span>
+                      <span class="result-kicker" id="result-kicker">处理完成</span>
                       <h3 id="result-title">合同抽取完成</h3>
                       <p id="result-subtitle">格式与业务校验通过，可进入下游系统</p>
                     </div>
@@ -265,7 +289,7 @@
                   </div>
 
                   <div class="trace-section">
-                    <div class="section-label"><span>Agent 执行轨迹</span><small id="trace-decoder"></small></div>
+                    <div class="section-label"><span>处理过程</span><small id="trace-decoder"></small></div>
                     <div class="trace-list" id="trace-list"></div>
                   </div>
 
@@ -296,13 +320,13 @@
           <div class="schemas-scroll">
             <div class="schemas-head">
               <div>
-                <div class="eyebrow"><i></i> SCHEMA-FIRST DESIGN</div>
-                <h1>先定义可信边界，<span>再让模型填写</span></h1>
-                <p>业务 Schema 决定下游可以接收哪些字段和类型；约束解码器保证采样结果始终属于这个结构。</p>
+                <div class="eyebrow"><i></i> 数据结构与检查规则</div>
+                <h1>先约定字段，<span>再处理文档</span></h1>
+                <p>这里列出合同和简历最终可以输出的字段、类型，以及需要单独检查的业务规则。</p>
               </div>
               <div class="constraint-note">
-                <strong>关键原则</strong>
-                <p>格式合法不等于业务正确。前者在采样阶段消除非法词元，后者仍由确定性规则、置信度与自修复处理。</p>
+                <strong>处理原则</strong>
+                <p>字段和类型正确，不代表内容一定正确。金额、日期、联系方式等问题仍会单独检查，无法确认时保留问题说明。</p>
               </div>
             </div>
 
@@ -310,7 +334,7 @@
               <article class="schema-card contract-schema">
                 <div class="schema-card-head">
                   <span class="schema-icon"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6zM9 10h6M9 14h6M9 18h4" /></svg></span>
-                  <div><small>CONTRACT SCHEMA</small><h2>合同抽取契约</h2></div>
+                  <div><small>合同</small><h2>合同字段结构</h2></div>
                   <span class="schema-version">v1.0</span>
                 </div>
                 <p class="schema-desc">覆盖合同身份、主体、金额、期限、付款、终止与争议解决，用于采购、服务和框架合同。</p>
@@ -334,7 +358,7 @@
               <article class="schema-card resume-schema">
                 <div class="schema-card-head">
                   <span class="schema-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3" /><path d="M6 20c.6-4 2.6-6 6-6s5.4 2 6 6M5 4h14v16H5z" /></svg></span>
-                  <div><small>RESUME SCHEMA</small><h2>简历抽取契约</h2></div>
+                  <div><small>简历</small><h2>简历字段结构</h2></div>
                   <span class="schema-version">v1.0</span>
                 </div>
                 <p class="schema-desc">将候选人基本信息、联系方式、技能、工作经历与教育经历标准化，供人才库和 ATS 使用。</p>
@@ -378,6 +402,27 @@
         </section>
       </main>
     </div>
+
+    <dialog class="review-dialog" id="review-dialog">
+      <div class="review-head">
+        <div>
+          <span>人工复核</span>
+          <h3>修改字段内容</h3>
+          <p>这里编辑的是最终业务数据。保存后会重新检查字段类型和业务规则。</p>
+        </div>
+        <button class="icon-btn" id="review-close-btn" type="button" aria-label="关闭">
+          <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <div class="review-body">
+        <textarea id="review-json" spellcheck="false" aria-label="人工复核 JSON"></textarea>
+        <p class="review-error" id="review-error" hidden></p>
+      </div>
+      <div class="review-foot">
+        <button class="secondary-action" id="review-cancel-btn" type="button">取消</button>
+        <button class="primary-action" id="review-save-btn" type="button">保存并重新校验</button>
+      </div>
+    </dialog>
 
     <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
     <script src="/static/app.js" defer></script>

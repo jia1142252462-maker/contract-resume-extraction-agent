@@ -309,6 +309,7 @@ class ExtractionPipeline:
         *,
         requested_type: str = "auto",
         max_repairs: int | None = None,
+        confidence_threshold: float | None = None,
     ) -> dict[str, Any]:
         return self.graph.invoke(
             {
@@ -319,7 +320,11 @@ class ExtractionPipeline:
                     if max_repairs is None
                     else max_repairs
                 ),
-                "confidence_threshold": self.confidence_threshold,
+                "confidence_threshold": (
+                    self.confidence_threshold
+                    if confidence_threshold is None
+                    else confidence_threshold
+                ),
                 "stages": [],
             }
         )

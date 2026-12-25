@@ -13,6 +13,8 @@ from app.models import (
     ExtractionRequest,
     ExtractionResponse,
     HealthResponse,
+    ReviewRequest,
+    ReviewResponse,
     SampleResponse,
     StatsResponse,
     UploadExtractResponse,
@@ -100,6 +102,7 @@ def extract(payload: ExtractionRequest, request: Request) -> ExtractionResponse:
             payload.text,
             document_type=payload.document_type,
             max_repairs=payload.max_repairs,
+            confidence_threshold=payload.confidence_threshold,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -117,11 +120,14 @@ async def extract_file(
     file: Annotated[UploadFile, File(description="TXT、Markdown、PDF 或 DOCX")],
     document_type: str = "auto",
     max_repairs: int | None = None,
+    confidence_threshold: float | None = None,
 ) -> UploadExtractResponse:
     if document_type not in {"auto", "contract", "resume"}:
         raise HTTPException(status_code=422, detail="document_type 无效")
     if max_repairs is not None and not 0 <= max_repairs <= 5:
         raise HTTPException(status_code=422, detail="max_repairs 应在 0 至 5 之间")
+    if confidence_threshold is not None and not 0.5 <= confidence_threshold <= 0.99:
+        raise HTTPException(status_code=422, detail="confidence_threshold 应在 0.50 至 0.99 之间")
     payload = await file.read()
     if len(payload) > 10 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="文件不能超过 10 MB")
@@ -132,6 +138,7 @@ async def extract_file(
             text,
             document_type=document_type,
             max_repairs=max_repairs,
+            confidence_threshold=confidence_threshold,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -141,5 +148,18 @@ async def extract_file(
         filename=filename,
         characters=len(text),
         result=result,
+    )
+
+
+@app.post("/api/review", response_model=ReviewResponse, tags=["抽取"])
+def review(
+    payload: ReviewRequest,
+    request: Request,
+) -> ReviewResponse:
+    return service(request).review(
+        document_type=payload.document_type,
+        data=payload.data,
+        confidence=payload.confidence,
+        evidence=payload.evidence,
     )
 
