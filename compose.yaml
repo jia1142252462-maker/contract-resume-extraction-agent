@@ -1,0 +1,20 @@
+services:
+  wenxi:
+    build:
+      context: .
+      args:
+        REQUIREMENTS_FILE: ${REQUIREMENTS_FILE:-requirements.txt}
+    ports:
+      - "8000:8000"
+    environment:
+      APP_MODE: ${APP_MODE:-demo}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
+      OUTLINES_MODEL: ${OUTLINES_MODEL:-Qwen/Qwen2.5-7B-Instruct}
+      OUTLINES_DEVICE: ${OUTLINES_DEVICE:-auto}
+      FIELD_CONFIDENCE_THRESHOLD: ${FIELD_CONFIDENCE_THRESHOLD:-0.82}
+      MAX_REPAIR_ATTEMPTS: ${MAX_REPAIR_ATTEMPTS:-2}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+

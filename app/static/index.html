@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="文析 Schema 约束信息抽取 Agent：用 LangGraph、格式约束与自修复，将合同和简历变成可信结构化数据。"
+    />
+    <title>文析 · Schema 约束信息抽取 Agent</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar" aria-label="主导航">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32">
+              <path d="M10 5H7a2 2 0 0 0-2 2v5M22 5h3a2 2 0 0 1 2 2v5M10 27H7a2 2 0 0 1-2-2v-5M22 27h3a2 2 0 0 0 2-2v-5" />
+              <path d="M11 11h10v10H11zM14 14h4v4h-4z" />
+            </svg>
+          </div>
+          <div>
+            <strong>文析</strong>
+            <span>SCHEMA EXTRACTION AGENT</span>
+          </div>
+        </div>
+
+        <button class="new-task-btn" id="new-task-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          新建抽取任务
+        </button>
+
+        <nav class="side-nav">
+          <button class="nav-item active" data-view="workspace" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 4h14v16H5zM8 8h8M8 12h6M8 16h4" />
+            </svg>
+            信息抽取
+          </button>
+          <button class="nav-item" data-view="schemas" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 4 4 7v10l4 3M16 4l4 3v10l-4 3M10 9h4M10 15h4" />
+            </svg>
+            Schema 实验室
+          </button>
+        </nav>
+
+        <section class="engine-card">
+          <div class="engine-head">
+            <span>运行引擎</span>
+            <i title="服务正常"></i>
+          </div>
+          <strong id="engine-name">正在连接</strong>
+          <p id="engine-detail">读取约束解码器配置…</p>
+          <div class="engine-rule"></div>
+          <div class="engine-meta">
+            <span>置信阈值</span>
+            <b id="threshold-value">—</b>
+          </div>
+          <div class="engine-meta">
+            <span>最大重试</span>
+            <b id="retry-value">—</b>
+          </div>
+        </section>
+
+        <section class="side-stats">
+          <div>
+            <strong id="stat-count">0</strong>
+            <span>本次抽取</span>
+          </div>
+          <div>
+            <strong id="stat-format">—</strong>
+            <span>格式合规</span>
+          </div>
+          <div>
+            <strong id="stat-latency">—</strong>
+            <span>平均耗时</span>
+          </div>
+        </section>
+
+        <div class="principles">
+          <p><i>01</i><span><b>格式合法</b>由 Schema 约束解码保证</span></p>
+          <p><i>02</i><span><b>业务正确</b>由规则校验与自修复兜底</span></p>
+          <p><i>03</i><span><b>结果可信</b>每个字段保留证据与置信度</span></p>
+        </div>
+
+        <div class="sidebar-footer">
+          <button id="api-docs-btn" type="button">API 文档</button>
+          <span>v1.0.0</span>
+        </div>
+      </aside>
+
+      <div class="mobile-scrim" id="mobile-scrim"></div>
+      <main class="main">
+        <header class="topbar">
+          <button class="icon-btn mobile-menu-btn" id="menu-btn" type="button" aria-label="打开菜单">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
+          <div class="breadcrumb">
+            <span>工作台</span><i></i><strong id="page-title">信息抽取</strong>
+          </div>
+          <div class="top-actions">
+            <div class="health-chip" id="health-chip"><i></i><span>服务正常</span></div>
+            <a class="icon-btn" href="/api/docs" target="_blank" aria-label="打开 API 文档" title="API 文档">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5 3 12l5 7M16 5l5 7-5 7M14 4l-4 16" />
+              </svg>
+            </a>
+          </div>
+        </header>
+
+        <section class="view workspace-view active" id="workspace-view">
+          <div class="workspace-scroll">
+            <div class="workspace-intro">
+              <div>
+                <div class="eyebrow"><i></i> CONSTRAINED · VALIDATED · REPAIRABLE</div>
+                <h1>从非结构化文本，到<span>可信字段</span></h1>
+                <p>理解文档意图，按业务 Schema 抽取字段；格式约束与语义校验分层处理，低置信字段自动定向重抽。</p>
+              </div>
+              <div class="intro-badge">
+                <span>LangGraph</span>
+                <strong>四段状态机</strong>
+                <small>带最大重试边界</small>
+              </div>
+            </div>
+
+            <div class="work-grid">
+              <section class="input-panel panel">
+                <div class="panel-head">
+                  <div>
+                    <span class="step-number">01</span>
+                    <div><h2>输入原始材料</h2><p>合同、协议、简历或候选人资料</p></div>
+                  </div>
+                  <button class="upload-btn" id="upload-trigger" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M8 8l4-4 4 4M5 14v5h14v-5" /></svg>
+                    上传文件
+                  </button>
+                  <input id="file-input" type="file" accept=".txt,.md,.markdown,.pdf,.docx" hidden />
+                </div>
+
+                <div class="type-row">
+                  <span>文档类型</span>
+                  <div class="type-switch" id="type-switch">
+                    <button class="active" data-type="auto" type="button">自动识别</button>
+                    <button data-type="contract" type="button">合同</button>
+                    <button data-type="resume" type="button">简历</button>
+                  </div>
+                </div>
+
+                <div class="sample-row">
+                  <span>没有材料？试试</span>
+                  <button type="button" data-sample="contract">
+                    <svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6zM9 10h6M9 14h6" /></svg>
+                    数据服务合同
+                  </button>
+                  <button type="button" data-sample="resume">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3" /><path d="M6 20c.6-4 2.6-6 6-6s5.4 2 6 6M5 4h14v16H5z" /></svg>
+                    后端工程师简历
+                  </button>
+                </div>
+
+                <div class="editor-wrap" id="drop-zone">
+                  <textarea
+                    id="document-input"
+                    spellcheck="false"
+                    maxlength="30000"
+                    placeholder="在这里粘贴合同或简历全文，也可以把 TXT、Markdown、PDF、DOCX 文件拖进来…"
+                    aria-label="待抽取文档"
+                  ></textarea>
+                  <div class="editor-watermark" id="editor-watermark">
+                    <svg viewBox="0 0 32 32"><path d="M8 4h12l4 4v20H8zM20 4v5h4M12 14h8M12 19h8M12 24h5" /></svg>
+                    <span>等待输入原始文本</span>
+                  </div>
+                </div>
+
+                <div class="input-options">
+                  <label>
+                    <span>低置信回环</span>
+                    <select id="max-repairs">
+                      <option value="0">关闭（0 次）</option>
+                      <option value="1">最多 1 次</option>
+                      <option value="2" selected>最多 2 次</option>
+                      <option value="3">最多 3 次</option>
+                    </select>
+                  </label>
+                  <div class="char-count"><span id="char-count">0</span> / 30,000 字符</div>
+                  <button class="run-btn" id="run-btn" type="button">
+                    <span>开始结构化抽取</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 14-7-4 14-3-5-7-2Z" /></svg>
+                  </button>
+                </div>
+              </section>
+
+              <section class="result-panel panel">
+                <div class="panel-head result-head">
+                  <div>
+                    <span class="step-number">02</span>
+                    <div><h2>结构化结果</h2><p>字段、证据与校验状态同步输出</p></div>
+                  </div>
+                  <div class="result-tools" id="result-tools" hidden>
+                    <button id="copy-json-btn" type="button">
+                      <svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
+                      复制 JSON
+                    </button>
+                    <button id="download-json-btn" type="button">
+                      <svg viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 19h14" /></svg>
+                      下载
+                    </button>
+                  </div>
+                </div>
+
+                <div class="result-empty" id="result-empty">
+                  <div class="empty-visual">
+                    <svg viewBox="0 0 120 92" aria-hidden="true">
+                      <path class="sheet back" d="M27 9h43l14 14v55H27z" />
+                      <path class="sheet front" d="M39 21h40l14 14v47H39z" />
+                      <path class="line" d="M50 45h30M50 54h23M50 63h27" />
+                      <circle class="check-bg" cx="88" cy="70" r="15" />
+                      <path class="check" d="m81 70 5 5 9-11" />
+                    </svg>
+                  </div>
+                  <h3>抽取结果将在这里生成</h3>
+                  <p>系统会依次执行意图识别、字段抽取、Schema 校验与定向修复，并在超限时安全停止。</p>
+                  <div class="flow-preview">
+                    <span><i>1</i>理解意图</span><b></b>
+                    <span><i>2</i>字段抽取</span><b></b>
+                    <span><i>3</i>Schema 校验</span><b></b>
+                    <span><i>4</i>自修复</span>
+                  </div>
+                </div>
+
+                <div class="result-loading" id="result-loading" hidden>
+                  <div class="scan-card">
+                    <div class="scan-line"></div>
+                    <div class="skeleton wide"></div>
+                    <div class="skeleton short"></div>
+                    <div class="skeleton-grid"><i></i><i></i><i></i><i></i></div>
+                    <div class="scan-status">
+                      <span class="spinner"></span>
+                      <div><strong id="loading-title">正在理解文档意图</strong><p id="loading-detail">调用 LangGraph 状态机…</p></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="result-content" id="result-content" hidden>
+                  <div class="result-banner" id="result-banner">
+                    <div class="result-status-icon" id="result-status-icon">
+                      <svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-8" /></svg>
+                    </div>
+                    <div>
+                      <span class="result-kicker" id="result-kicker">EXTRACTION COMPLETE</span>
+                      <h3 id="result-title">合同抽取完成</h3>
+                      <p id="result-subtitle">格式与业务校验通过，可进入下游系统</p>
+                    </div>
+                    <span class="doc-kind-badge" id="doc-kind-badge">合同</span>
+                  </div>
+
+                  <div class="result-metrics">
+                    <div><span>综合置信度</span><strong id="metric-confidence">—</strong><small id="metric-confidence-note">字段加权</small></div>
+                    <div><span>格式合规</span><strong id="metric-format">—</strong><small>JSON + Schema</small></div>
+                    <div><span>业务正确</span><strong id="metric-business">—</strong><small id="metric-issues">0 个问题</small></div>
+                    <div><span>处理耗时</span><strong id="metric-latency">—</strong><small id="metric-repairs">0 次回环</small></div>
+                  </div>
+
+                  <div class="trace-section">
+                    <div class="section-label"><span>Agent 执行轨迹</span><small id="trace-decoder"></small></div>
+                    <div class="trace-list" id="trace-list"></div>
+                  </div>
+
+                  <div class="result-tabs">
+                    <button class="active" data-result-tab="fields" type="button">字段视图</button>
+                    <button data-result-tab="json" type="button">标准 JSON</button>
+                  </div>
+
+                  <div class="tab-panel active" id="fields-tab">
+                    <div class="identity-card" id="identity-card"></div>
+                    <div class="field-grid" id="field-grid"></div>
+                    <div class="issues-panel" id="issues-panel"></div>
+                  </div>
+                  <div class="tab-panel" id="json-tab">
+                    <div class="json-head">
+                      <span id="schema-name">ContractExtraction</span>
+                      <span>application/json</span>
+                    </div>
+                    <pre class="json-view" id="json-view"></pre>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <section class="view schemas-view" id="schemas-view">
+          <div class="schemas-scroll">
+            <div class="schemas-head">
+              <div>
+                <div class="eyebrow"><i></i> SCHEMA-FIRST DESIGN</div>
+                <h1>先定义可信边界，<span>再让模型填写</span></h1>
+                <p>业务 Schema 决定下游可以接收哪些字段和类型；约束解码器保证采样结果始终属于这个结构。</p>
+              </div>
+              <div class="constraint-note">
+                <strong>关键原则</strong>
+                <p>格式合法不等于业务正确。前者在采样阶段消除非法词元，后者仍由确定性规则、置信度与自修复处理。</p>
+              </div>
+            </div>
+
+            <div class="schema-grid">
+              <article class="schema-card contract-schema">
+                <div class="schema-card-head">
+                  <span class="schema-icon"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6zM9 10h6M9 14h6M9 18h4" /></svg></span>
+                  <div><small>CONTRACT SCHEMA</small><h2>合同抽取契约</h2></div>
+                  <span class="schema-version">v1.0</span>
+                </div>
+                <p class="schema-desc">覆盖合同身份、主体、金额、期限、付款、终止与争议解决，用于采购、服务和框架合同。</p>
+                <div class="schema-fields">
+                  <div><code>title</code><span>string</span><em>required</em></div>
+                  <div><code>parties[]</code><span>ContractParty</span><em>required</em></div>
+                  <div><code>amount</code><span>number | null</span><em>required</em></div>
+                  <div><code>currency</code><span>ISO 4217</span><em>required</em></div>
+                  <div><code>effective_date</code><span>date | null</span><em></em></div>
+                  <div><code>expiration_date</code><span>date | null</span><em></em></div>
+                  <div><code>payment_terms[]</code><span>string[]</span><em>required</em></div>
+                  <div><code>termination_clause</code><span>string | null</span><em>checked</em></div>
+                  <div><code>governing_law</code><span>string | null</span><em>checked</em></div>
+                </div>
+                <div class="business-rules">
+                  <strong>业务校验</strong>
+                  <span>金额 &gt; 0</span><span>到期日 ≥ 生效日</span><span>币种在白名单</span><span>关键条款不可缺失</span>
+                </div>
+              </article>
+
+              <article class="schema-card resume-schema">
+                <div class="schema-card-head">
+                  <span class="schema-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3" /><path d="M6 20c.6-4 2.6-6 6-6s5.4 2 6 6M5 4h14v16H5z" /></svg></span>
+                  <div><small>RESUME SCHEMA</small><h2>简历抽取契约</h2></div>
+                  <span class="schema-version">v1.0</span>
+                </div>
+                <p class="schema-desc">将候选人基本信息、联系方式、技能、工作经历与教育经历标准化，供人才库和 ATS 使用。</p>
+                <div class="schema-fields">
+                  <div><code>name</code><span>string</span><em>required</em></div>
+                  <div><code>email</code><span>email</span><em>checked</em></div>
+                  <div><code>phone</code><span>E.164-like</span><em>checked</em></div>
+                  <div><code>headline</code><span>string</span><em></em></div>
+                  <div><code>years_of_experience</code><span>number | null</span><em>checked</em></div>
+                  <div><code>skills[]</code><span>string[]</span><em>required</em></div>
+                  <div><code>work_experience[]</code><span>WorkExperience[]</span><em>checked</em></div>
+                  <div><code>education[]</code><span>Education[]</span><em>checked</em></div>
+                </div>
+                <div class="business-rules">
+                  <strong>业务校验</strong>
+                  <span>邮箱或电话至少一项</span><span>年限 0–60</span><span>经历日期有序</span><span>工作或教育不可全空</span>
+                </div>
+              </article>
+            </div>
+
+            <section class="constraint-flow">
+              <div>
+                <span class="flow-index">A</span>
+                <h3>Logits Masking</h3>
+                <p>根据 JSON Schema 构建状态自动机，在每一步采样时只允许符合契约的下一个词元。</p>
+              </div>
+              <i></i>
+              <div>
+                <span class="flow-index">B</span>
+                <h3>Business Validation</h3>
+                <p>JSON 合法后再检查金额、日期、联系方式与条款完整性，不把结构合法误当成业务正确。</p>
+              </div>
+              <i></i>
+              <div>
+                <span class="flow-index">C</span>
+                <h3>Targeted Repair</h3>
+                <p>只携带失败路径、问题说明和低置信字段回到抽取节点，并始终受最大重试次数约束。</p>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>
+
